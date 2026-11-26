@@ -92,6 +92,7 @@ public partial class MouseStatisticsWindow : Window
     public MouseStatisticsWindow(DesktopPetRepository repository, MouseStatisticsService mouseStatistics, bool[] hiddenButtons, Action<bool[]> saveLegendHidden)
     {
         InitializeComponent();
+        _ = new TrendRangeSelection(TrendHoverCanvas, TrendSelectionCanvas, GetSelectableTrendPlot, ApplyTrendRange);
         SourceInitialized += (_, _) => WindowAppearance.EnableRoundedCorners(this);
         _repository = repository;
         _flushPending = mouseStatistics.Flush;
@@ -751,6 +752,25 @@ public partial class MouseStatisticsWindow : Window
 
     private static double TrendValueY(double normalized, double plotHeight) => TrendPlotTop + plotHeight * (1 - Math.Clamp(normalized, 0, 1));
 
+    private (Rect Plot, DateOnly Start, DateOnly End, bool Bars)? GetSelectableTrendPlot()
+    {
+        var width = TrendHoverCanvas.ActualWidth - TrendPlotLeft - CurrentTrendPlotRight;
+        var height = TrendHoverCanvas.ActualHeight - TrendPlotTop - TrendPlotBottom;
+        if (!(_showingTrend && _trendRangeValid && HasAnyTrendData() && _visibleButtons.Any(visible => visible)) || width <= 0 || height <= 0) return null;
+        return (new Rect(TrendPlotLeft, TrendPlotTop, width, height), _trendStart, _trendEnd, false);
+    }
+
+    private void ApplyTrendRange(DateOnly start, DateOnly end)
+    {
+        // Apply the selector atomically, then query once for the distribution view.
+        _updatingDates = true;
+        RangeBox.SelectedIndex = 4;
+        _updatingDates = false;
+        SetRange(start.ToDateTime(TimeOnly.MinValue), end.ToDateTime(TimeOnly.MinValue));
+        RangePopup.IsOpen = false;
+        ShowDistributionView(this, new RoutedEventArgs());
+        RefreshStatistics();
+    }
     private void TrendMouseMove(object sender, MouseEventArgs e)
     {
         var pointer = e.GetPosition(TrendHoverCanvas);

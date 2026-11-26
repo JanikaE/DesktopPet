@@ -55,6 +55,7 @@ public partial class KeyboardStatisticsWindow : Window
         Action<string> saveLayout)
     {
         InitializeComponent();
+        _ = new TrendRangeSelection(TrendHoverCanvas, TrendSelectionCanvas, GetSelectableTrendPlot, ApplyTrendRange);
         SourceInitialized += (_, _) => WindowAppearance.EnableRoundedCorners(this);
         _repository = repository;
         _flushPending = keyboardStatistics.Flush;
@@ -553,6 +554,25 @@ public partial class KeyboardStatisticsWindow : Window
 
     private double ValueY(long value, double plotHeight) => PlotTop + plotHeight * (1 - value / (double)Math.Max(1, _trendAxisMaximum));
 
+    private (Rect Plot, DateOnly Start, DateOnly End, bool Bars)? GetSelectableTrendPlot()
+    {
+        var width = TrendHoverCanvas.ActualWidth - PlotLeft - PlotRight;
+        var height = TrendHoverCanvas.ActualHeight - PlotTop - PlotBottom;
+        if (!(_showingTrend && _trendRangeValid && HasTrendData()) || width <= 0 || height <= 0) return null;
+        return (new Rect(PlotLeft, PlotTop, width, height), _trendStart, _trendEnd, _showTrendBars);
+    }
+
+    private void ApplyTrendRange(DateOnly start, DateOnly end)
+    {
+        // Apply the selector atomically, then query once for the distribution view.
+        _updatingDates = true;
+        RangeBox.SelectedIndex = 4;
+        _updatingDates = false;
+        SetRange(start.ToDateTime(TimeOnly.MinValue), end.ToDateTime(TimeOnly.MinValue));
+        RangePopup.IsOpen = false;
+        ShowDistributionView(this, new RoutedEventArgs());
+        RefreshStatistics();
+    }
     private void TrendMouseMove(object sender, MouseEventArgs e)
     {
         TrendHoverCanvas.Children.Clear();

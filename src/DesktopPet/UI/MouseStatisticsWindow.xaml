@@ -60,7 +60,8 @@
             <Border x:Name="TrendHost" Grid.Row="1" Margin="0,10,0,0" Visibility="Collapsed" CornerRadius="12" Background="#F8F4FB" BorderBrush="#DED4EA" BorderThickness="1" SizeChanged="TrendHostSizeChanged">
                 <Grid>
                     <Canvas x:Name="TrendCanvas" ClipToBounds="True" IsHitTestVisible="False"/>
-                    <Canvas x:Name="TrendHoverCanvas" Background="Transparent" ClipToBounds="True" MouseMove="TrendMouseMove" MouseLeave="TrendMouseLeave"/>
+                    <Canvas x:Name="TrendHoverCanvas" Background="Transparent" Cursor="Hand" Focusable="True" ToolTip="单击选择一天，拖动选择日期范围；松开后查看分布，Esc 取消" ClipToBounds="True" MouseMove="TrendMouseMove" MouseLeave="TrendMouseLeave"/>
+                        <Canvas x:Name="TrendSelectionCanvas" ClipToBounds="True" IsHitTestVisible="False"/>
                     <TextBlock x:Name="TrendScaleHint" Margin="8,5" HorizontalAlignment="Right" VerticalAlignment="Top" FontSize="10" Foreground="#897F96" IsHitTestVisible="False" Text="各项按自身峰值缩放"/>
                     <Button x:Name="TrendScaleModeButton" Panel.ZIndex="3" Width="26" Height="26" Margin="0,0,6,6" Padding="4" HorizontalAlignment="Right" VerticalAlignment="Bottom" ToolTip="切换到双纵轴实际值" Click="ToggleTrendScaleMode">
                         <Viewbox Width="15" Height="15" IsHitTestVisible="False">

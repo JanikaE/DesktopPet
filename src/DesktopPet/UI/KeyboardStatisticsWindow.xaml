@@ -52,7 +52,8 @@
                 <Border x:Name="TrendHost" Visibility="Collapsed" CornerRadius="10" Background="#F8F4FB" BorderBrush="#DED4EA" BorderThickness="1" SizeChanged="TrendHostSizeChanged">
                     <Grid>
                         <Canvas x:Name="TrendCanvas" ClipToBounds="True" IsHitTestVisible="False"/>
-                        <Canvas x:Name="TrendHoverCanvas" Background="Transparent" ClipToBounds="True" MouseMove="TrendMouseMove" MouseLeave="TrendMouseLeave"/>
+                        <Canvas x:Name="TrendHoverCanvas" Background="Transparent" Cursor="Hand" Focusable="True" ToolTip="单击选择一天，拖动选择日期范围；松开后查看分布，Esc 取消" ClipToBounds="True" MouseMove="TrendMouseMove" MouseLeave="TrendMouseLeave"/>
+                        <Canvas x:Name="TrendSelectionCanvas" ClipToBounds="True" IsHitTestVisible="False"/>
                         <Button x:Name="TrendChartTypeButton" Width="28" Height="28" Margin="12,0,0,8" Padding="5" HorizontalAlignment="Left" VerticalAlignment="Bottom" Panel.ZIndex="1" AutomationProperties.Name="切换图表类型" Click="ToggleTrendChartType">
                             <Viewbox Width="16" Height="16" Stretch="Uniform">
                                 <Path x:Name="TrendChartTypeIcon" Width="18" Height="16" Fill="Transparent" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
