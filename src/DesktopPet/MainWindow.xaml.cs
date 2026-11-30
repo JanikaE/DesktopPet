@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private bool _isResizing;
 
     public event EventHandler? SettingsRequested;
+    public event EventHandler? RestartRequested;
     public event EventHandler? MonitorDpiChanged;
     public event Action<bool>? FeatureFlyoutRequested;
     public event EventHandler? KeyboardStatisticsRequested;
@@ -134,6 +135,7 @@ public partial class MainWindow : Window
     private void OpenKeyboardStatistics(object sender, RoutedEventArgs e) => KeyboardStatisticsRequested?.Invoke(this, EventArgs.Empty);
     private void OpenMouseStatistics(object sender, RoutedEventArgs e) => MouseStatisticsRequested?.Invoke(this, EventArgs.Empty);
     private void ExitApplication(object sender, RoutedEventArgs e) => Application.Current.Shutdown();
+    private void RestartApplication(object sender, RoutedEventArgs e) => RestartRequested?.Invoke(this, EventArgs.Empty);
 
     private void EnterResizeMode()
     {

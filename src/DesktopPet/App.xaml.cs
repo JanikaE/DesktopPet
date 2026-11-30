@@ -3,6 +3,7 @@ using DesktopPet.Core.Sync;
 using DesktopPet.Data;
 using DesktopPet.Pet;
 using DesktopPet.UI;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Interop;
 using Forms = System.Windows.Forms;
@@ -41,6 +42,7 @@ public partial class App : System.Windows.Application
     private MouseStatisticsService? _mouseStatisticsService;
     private PetCatalog? _petCatalog;
     private bool _isRecoveringPetRenderer;
+    private ProcessStartInfo? _restartStartInfo;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -78,6 +80,7 @@ public partial class App : System.Windows.Application
         _petWindow.SizeChanged += (_, _) => MoveCompanionWindowsWithPet();
         _petWindow.MonitorDpiChanged += (_, _) => Dispatcher.BeginInvoke(MoveCompanionWindowsWithPet);
         _petWindow.SettingsRequested += (_, _) => ShowSettings();
+        _petWindow.RestartRequested += (_, _) => RestartApplication();
         _petWindow.KeyboardStatisticsRequested += (_, _) => ShowKeyboardStatistics();
         _petWindow.MouseStatisticsRequested += (_, _) => ShowMouseStatistics();
         _petWindow.RendererFailed += RecoverDefaultPet;
@@ -97,7 +100,7 @@ public partial class App : System.Windows.Application
         if (_petWindow.MouseStatisticsHotkey is { } mouseHotkey && !_mouseStatisticsHotkey.TrySet(mouseHotkey))
             MessageBox.Show("已保存的打开鼠标统计快捷键被其他程序占用，请在设置中重新配置。", "DesktopPet");
 
-        _trayIcon = TrayIconFactory.Create(_petWindow, ToggleAppVisibility, ShowSettings, Shutdown);
+        _trayIcon = TrayIconFactory.Create(_petWindow, ToggleAppVisibility, ShowSettings, RestartApplication, Shutdown);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -113,6 +116,35 @@ public partial class App : System.Windows.Application
         if (_isPrimaryInstance) _instanceMutex?.ReleaseMutex();
         _instanceMutex?.Dispose();
         base.OnExit(e);
+        if (_restartStartInfo is not null)
+        {
+            try
+            {
+                Process.Start(_restartStartInfo)?.Dispose();
+            }
+            catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                MessageBox.Show($"无法重新启动 DesktopPet，请手动打开应用。\n\n{exception.Message}", "DesktopPet");
+            }
+        }
+    }
+
+    private void RestartApplication()
+    {
+        if (_restartStartInfo is not null) return;
+        var executablePath = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(executablePath) || !File.Exists(executablePath))
+        {
+            MessageBox.Show("无法确定应用程序路径，暂时无法重启。", "DesktopPet");
+            return;
+        }
+
+        _restartStartInfo = new ProcessStartInfo(executablePath)
+        {
+            WorkingDirectory = AppContext.BaseDirectory,
+            UseShellExecute = true
+        };
+        Shutdown();
     }
 
     private bool AcquireSingleInstance()

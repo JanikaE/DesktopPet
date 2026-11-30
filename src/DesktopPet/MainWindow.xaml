@@ -49,6 +49,7 @@
         <MenuItem Header="鼠标统计" Click="OpenMouseStatistics" />
         <MenuItem Header="设置" Click="OpenSettings" />
         <Separator />
+        <MenuItem Header="重启" Click="RestartApplication" />
         <MenuItem Header="退出" Click="ExitApplication" />
       </ContextMenu>
     </Grid.ContextMenu>
