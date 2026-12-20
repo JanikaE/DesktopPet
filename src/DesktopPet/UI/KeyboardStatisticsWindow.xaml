@@ -29,6 +29,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <ComboBox x:Name="LayoutBox" Width="76" Margin="0,0,6,0" DisplayMemberPath="DisplayName" SelectionChanged="LayoutChanged"/>
+                    <Button x:Name="TrendScaleButton" Width="76" Margin="0,0,6,0" Padding="4,5" Visibility="Collapsed" Click="ToggleTrendScale"/>
                     <ComboBox x:Name="RangeBox" Width="88" SelectionChanged="RangeChanged">
                         <ComboBoxItem Content="不限时间"/>
                         <ComboBoxItem Content="当天"/>

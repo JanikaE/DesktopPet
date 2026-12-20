@@ -39,7 +39,8 @@ public partial class KeyboardStatisticsWindow : Window
     private bool _updatingLayout;
     private bool _liveRange;
     private bool _showingTrend;
-    private bool _showTrendBars;
+    private bool _showTrendBars = true;
+    private bool _useLogScale;
     private bool _trendRenderPending;
     private bool _trendRangeValid;
     private long _maximum = 1;
@@ -228,11 +229,34 @@ public partial class KeyboardStatisticsWindow : Window
         RequestTrendRender();
     }
 
+    /// <summary>
+    /// 切换每日趋势的纵轴刻度，保留当前日期范围与图表类型。
+    /// </summary>
+    private void ToggleTrendScale(object sender, RoutedEventArgs e)
+    {
+        _useLogScale = !_useLogScale;
+        UpdateTrendScaleButton();
+        RequestTrendRender();
+    }
+
+    /// <summary>
+    /// 显示当前纵轴刻度并提示切换后的效果。
+    /// </summary>
+    private void UpdateTrendScaleButton()
+    {
+        TrendScaleButton.Content = _useLogScale ? "对数纵轴" : "线性纵轴";
+        TrendScaleButton.ToolTip = _useLogScale
+            ? "切换为线性纵轴，按实际次数等比例显示"
+            : "切换为对数纵轴，压缩极高峰值，便于比较其他日期";
+    }
+
     private void UpdateViewState()
     {
         KeyboardGrid.Visibility = _showingTrend ? Visibility.Collapsed : Visibility.Visible;
         TrendHost.Visibility = _showingTrend ? Visibility.Visible : Visibility.Collapsed;
-        LayoutBox.Visibility = _showingTrend ? Visibility.Hidden : Visibility.Visible;
+        LayoutBox.Visibility = _showingTrend ? Visibility.Collapsed : Visibility.Visible;
+        TrendScaleButton.Visibility = TrendHost.Visibility;
+        UpdateTrendScaleButton();
         SetViewButtonAppearance(DistributionViewButton, !_showingTrend);
         SetViewButtonAppearance(TrendViewButton, _showingTrend);
         UpdateTrendChartTypeButton();
@@ -340,11 +364,18 @@ public partial class KeyboardStatisticsWindow : Window
         _trendAxisMaximum = NiceAxisMaximum(maxValue);
 
         const int yDivisions = 4;
+        var previousTick = -1L;
         for (var index = 0; index <= yDivisions; index++)
         {
-            var y = PlotTop + plotHeight - index * plotHeight / yDivisions;
+            var fraction = index / (double)yDivisions;
+            var value = _useLogScale
+                ? (long)Math.Round(Math.Pow(1d + _trendAxisMaximum, fraction) - 1)
+                : (long)Math.Round(_trendAxisMaximum * fraction);
+            // 小范围内相邻对数刻度可能舍入到同一次数。
+            if (value == previousTick) continue;
+            previousTick = value;
+            var y = ValueY(value, plotHeight);
             TrendCanvas.Children.Add(new Line { X1 = PlotLeft, X2 = width - PlotRight, Y1 = y, Y2 = y, Stroke = GridBrush, StrokeThickness = 1 });
-            var value = (long)Math.Round(_trendAxisMaximum * index / (double)yDivisions);
             var label = new TextBlock { Text = FormatAxisValue(value), Foreground = MutedBrush, FontSize = 10, Width = PlotLeft - 8, TextAlignment = TextAlignment.Right };
             Canvas.SetLeft(label, 0);
             Canvas.SetTop(label, y - 7);
@@ -552,7 +583,16 @@ public partial class KeyboardStatisticsWindow : Window
     private double TrendDateX(DateOnly date, double plotWidth) =>
         _showTrendBars ? BarDateX(date, plotWidth) : DateX(date, plotWidth);
 
-    private double ValueY(long value, double plotHeight) => PlotTop + plotHeight * (1 - value / (double)Math.Max(1, _trendAxisMaximum));
+    /// <summary>
+    /// 将次数映射到纵坐标，对数模式加一后取对数以保留零基线。
+    /// </summary>
+    private double ValueY(long value, double plotHeight)
+    {
+        var ratio = _useLogScale
+            ? Math.Log(1d + value) / Math.Log(1d + _trendAxisMaximum)
+            : value / (double)_trendAxisMaximum;
+        return PlotTop + plotHeight * (1 - ratio);
+    }
 
     private (Rect Plot, DateOnly Start, DateOnly End, bool Bars)? GetSelectableTrendPlot()
     {
