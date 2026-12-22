@@ -13,6 +13,16 @@ namespace DesktopPet.UI;
 
 public partial class KeyboardStatisticsWindow : Window
 {
+    /// <summary>
+    /// 每日按键次数的纵轴映射方式。
+    /// </summary>
+    private enum TrendScale
+    {
+        SquareRoot,
+        Logarithmic,
+        Linear
+    }
+
     private const double KeyWidth = 35;
     private const double PlotLeft = 58;
     private const double PlotTop = 16;
@@ -40,7 +50,7 @@ public partial class KeyboardStatisticsWindow : Window
     private bool _liveRange;
     private bool _showingTrend;
     private bool _showTrendBars = true;
-    private bool _useLogScale;
+    private TrendScale _trendScale = TrendScale.SquareRoot;
     private bool _trendRenderPending;
     private bool _trendRangeValid;
     private long _maximum = 1;
@@ -234,28 +244,43 @@ public partial class KeyboardStatisticsWindow : Window
     /// </summary>
     private void ToggleTrendScale(object sender, RoutedEventArgs e)
     {
-        _useLogScale = !_useLogScale;
+        _trendScale = NextTrendScale;
         UpdateTrendScaleButton();
         RequestTrendRender();
     }
 
     /// <summary>
-    /// 显示当前纵轴刻度并提示切换后的效果。
+    /// 获取下一次点击将使用的纵轴模式。
+    /// </summary>
+    private TrendScale NextTrendScale => _trendScale switch
+    {
+        TrendScale.SquareRoot => TrendScale.Logarithmic,
+        TrendScale.Logarithmic => TrendScale.Linear,
+        _ => TrendScale.SquareRoot
+    };
+
+    /// <summary>
+    /// 显示当前纵轴符号并提示下一个模式。
     /// </summary>
     private void UpdateTrendScaleButton()
     {
-        TrendScaleButton.Content = _useLogScale ? "对数纵轴" : "线性纵轴";
-        TrendScaleButton.ToolTip = _useLogScale
-            ? "切换为线性纵轴，按实际次数等比例显示"
-            : "切换为对数纵轴，压缩极高峰值，便于比较其他日期";
+        var (symbol, current, next) = _trendScale switch
+        {
+            TrendScale.SquareRoot => ("√x", "平方根", "对数"),
+            TrendScale.Logarithmic => ("log", "对数", "线性"),
+            _ => ("x", "线性", "平方根")
+        };
+        TrendScaleButton.Content = symbol;
+        var description = $"当前为{current}纵轴，点击切换为{next}纵轴";
+        TrendScaleButton.ToolTip = description;
+        System.Windows.Automation.AutomationProperties.SetName(TrendScaleButton, description);
     }
 
     private void UpdateViewState()
     {
         KeyboardGrid.Visibility = _showingTrend ? Visibility.Collapsed : Visibility.Visible;
         TrendHost.Visibility = _showingTrend ? Visibility.Visible : Visibility.Collapsed;
-        LayoutBox.Visibility = _showingTrend ? Visibility.Collapsed : Visibility.Visible;
-        TrendScaleButton.Visibility = TrendHost.Visibility;
+        LayoutBox.Visibility = _showingTrend ? Visibility.Hidden : Visibility.Visible;
         UpdateTrendScaleButton();
         SetViewButtonAppearance(DistributionViewButton, !_showingTrend);
         SetViewButtonAppearance(TrendViewButton, _showingTrend);
@@ -368,10 +393,13 @@ public partial class KeyboardStatisticsWindow : Window
         for (var index = 0; index <= yDivisions; index++)
         {
             var fraction = index / (double)yDivisions;
-            var value = _useLogScale
-                ? (long)Math.Round(Math.Pow(1d + _trendAxisMaximum, fraction) - 1)
-                : (long)Math.Round(_trendAxisMaximum * fraction);
-            // 小范围内相邻对数刻度可能舍入到同一次数。
+            var value = (long)Math.Round(_trendScale switch
+            {
+                TrendScale.SquareRoot => _trendAxisMaximum * fraction * fraction,
+                TrendScale.Logarithmic => Math.Pow(1d + _trendAxisMaximum, fraction) - 1,
+                _ => _trendAxisMaximum * fraction
+            });
+            // 小范围内相邻刻度可能舍入到同一次数。
             if (value == previousTick) continue;
             previousTick = value;
             var y = ValueY(value, plotHeight);
@@ -588,9 +616,13 @@ public partial class KeyboardStatisticsWindow : Window
     /// </summary>
     private double ValueY(long value, double plotHeight)
     {
-        var ratio = _useLogScale
-            ? Math.Log(1d + value) / Math.Log(1d + _trendAxisMaximum)
-            : value / (double)_trendAxisMaximum;
+        var fraction = value / (double)_trendAxisMaximum;
+        var ratio = _trendScale switch
+        {
+            TrendScale.SquareRoot => Math.Sqrt(fraction),
+            TrendScale.Logarithmic => Math.Log(1d + value) / Math.Log(1d + _trendAxisMaximum),
+            _ => fraction
+        };
         return PlotTop + plotHeight * (1 - ratio);
     }
 
