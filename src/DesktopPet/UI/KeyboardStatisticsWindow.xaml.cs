@@ -46,7 +46,7 @@ public partial class KeyboardStatisticsWindow : Window
     private DateTime? _rangeEnd;
     private DateTime? _rangeAnchor;
     private bool _updatingDates;
-    private bool _updatingLayout;
+    private KeyboardLayoutDefinition _nextLayout = KeyboardLayoutCatalog.FullSize;
     private bool _liveRange;
     private bool _showingTrend;
     private bool _showTrendBars = true;
@@ -74,11 +74,7 @@ public partial class KeyboardStatisticsWindow : Window
         keyboardStatistics.KeyPressed += OnKeyPressed;
         Closed += (_, _) => keyboardStatistics.KeyPressed -= OnKeyPressed;
         RangeCalendar.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(CalendarPreviewMouseDown), handledEventsToo: true);
-        _updatingLayout = true;
-        LayoutBox.ItemsSource = KeyboardLayoutCatalog.All;
-        LayoutBox.SelectedItem = KeyboardLayoutCatalog.Find(keyboardLayoutId);
-        _updatingLayout = false;
-        BuildKeyboard((KeyboardLayoutDefinition)LayoutBox.SelectedItem);
+        BuildKeyboard(KeyboardLayoutCatalog.Find(keyboardLayoutId));
         UpdateViewState();
         RangeBox.SelectedIndex = 0;
     }
@@ -278,9 +274,8 @@ public partial class KeyboardStatisticsWindow : Window
 
     private void UpdateViewState()
     {
-        KeyboardGrid.Visibility = _showingTrend ? Visibility.Collapsed : Visibility.Visible;
+        DistributionPanel.Visibility = _showingTrend ? Visibility.Collapsed : Visibility.Visible;
         TrendHost.Visibility = _showingTrend ? Visibility.Visible : Visibility.Collapsed;
-        LayoutBox.Visibility = _showingTrend ? Visibility.Hidden : Visibility.Visible;
         UpdateTrendScaleButton();
         SetViewButtonAppearance(DistributionViewButton, !_showingTrend);
         SetViewButtonAppearance(TrendViewButton, _showingTrend);
@@ -303,9 +298,12 @@ public partial class KeyboardStatisticsWindow : Window
         button.BorderBrush = new SolidColorBrush(selected ? AccentColor : Color.FromRgb(205, 191, 224));
     }
 
-    private void LayoutChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>
+    /// 切换小键盘的显示状态，保留当前统计范围与实时计数。
+    /// </summary>
+    private void ToggleLayout(object sender, RoutedEventArgs e)
     {
-        if (_updatingLayout || LayoutBox.SelectedItem is not KeyboardLayoutDefinition layout) return;
+        var layout = _nextLayout;
         BuildKeyboard(layout);
         ApplyCounts();
         _saveLayout(layout.Id);
@@ -834,6 +832,9 @@ public partial class KeyboardStatisticsWindow : Window
         };
     }
 
+    /// <summary>
+    /// 按配列重建键盘并根据内容调整窗口宽度和切换箭头。
+    /// </summary>
     private void BuildKeyboard(KeyboardLayoutDefinition layout)
     {
         KeyboardGrid.Children.Clear();
@@ -852,6 +853,16 @@ public partial class KeyboardStatisticsWindow : Window
             AddSection(column, section.Rows);
             column++;
         }
+
+        var fullSize = layout == KeyboardLayoutCatalog.FullSize;
+        _nextLayout = fullSize ? KeyboardLayoutCatalog.Tenkeyless : KeyboardLayoutCatalog.FullSize;
+        LayoutArrow.RenderTransform = new ScaleTransform(fullSize ? -1 : 1, 1);
+        var description = $"切换到 {_nextLayout.DisplayName}（当前为 {layout.DisplayName}）";
+        LayoutButton.ToolTip = description;
+        System.Windows.Automation.AutomationProperties.SetName(LayoutButton, description);
+
+        WindowFrame.Measure(new Size(double.PositiveInfinity, Height));
+        Width = WindowFrame.DesiredSize.Width;
     }
 
     private void AddSection(int column, IReadOnlyList<KeyboardKeySpec[]> rows)

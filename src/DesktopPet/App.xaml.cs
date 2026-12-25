@@ -318,6 +318,10 @@ public partial class App : System.Windows.Application
                 _petWindow.KeyboardLayoutId,
                 _petWindow.SetKeyboardLayout) { Owner = _petWindow };
             _keyboardStatisticsDragController = new CompanionWindowDragController(_petWindow, _keyboardStatisticsWindow);
+            _keyboardStatisticsWindow.SizeChanged += (_, e) =>
+            {
+                if (e.WidthChanged) _keyboardStatisticsDragController?.PositionNextToPet();
+            };
             _keyboardStatisticsWindow.Closed += (_, _) =>
             {
                 _keyboardStatisticsWindow = null;
